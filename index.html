@@ -948,8 +948,7 @@ const api = {
             localStorage.removeItem('att_user'); 
             location.reload(); 
         }
-
-        async function initApp() {
+async function initApp() {
             document.getElementById('auth-screen').classList.add('hidden');
             document.getElementById('main-app').classList.remove('hidden');
             document.getElementById('main-app').classList.add('flex');
@@ -963,27 +962,56 @@ const api = {
                 document.getElementById('print-school-logo').src = currentUser.logo;
             }
             
-            showLoader("กำลังซิงค์ข้อมูลจาก Google Sheets...");
-            try {
-                appData = await api.call('getAppData');
-                
-                if (appData.students) {
-                    appData.students = appData.students.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
-                }
-                if (appData.activities) {
-                    appData.activities = appData.activities.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
-                }
-                if (!appData.scoreLogs) appData.scoreLogs = []; 
-                if (!appData.attendance) appData.attendance = []; 
-
+            // ⭐️ 1. โหลดข้อมูลจากความจำเครื่อง (Cache) ก่อน เพื่อความรวดเร็ว
+            const cachedData = localStorage.getItem('app_data_cache');
+            if (cachedData) {
+                appData = JSON.parse(cachedData);
                 updateGlobalDropdowns(); 
                 renderStudentTable(); 
                 renderActivities(); 
                 switchTab('tab-scan');
-            } catch (error) { console.error(error); }
-            hideLoader();
+                // โชว์แค่ Toast เล็กๆ ไม่บังหน้าจอ
+                Swal.fire({ title: 'กำลังโหลดข้อมูลพื้นหลัง', icon: 'info', timer: 2000, showConfirmButton: false, toast: true, position: 'bottom-end' });
+            } else {
+                // ถ้าเพิ่งเข้าครั้งแรกจริงๆ ค่อยโชว์ตัวโหลดหมุนๆ บังหน้าจอ
+                showLoader("กำลังดึงข้อมูลครั้งแรก...");
+            }
+
+            // ⭐️ 2. แอบซิงค์ข้อมูลจาก Google Sheets อยู่หลังบ้านแบบเงียบๆ
+            try {
+                const freshData = await api.call('getAppData');
+                
+                if (freshData.students) {
+                    freshData.students = freshData.students.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
+                }
+                if (freshData.activities) {
+                    freshData.activities = freshData.activities.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
+                }
+                if (!freshData.scoreLogs) freshData.scoreLogs = []; 
+                if (!freshData.attendance) freshData.attendance = []; 
+
+                // อัปเดตข้อมูลใหม่ และบันทึกลงความจำเครื่อง
+                appData = freshData;
+                localStorage.setItem('app_data_cache', JSON.stringify(appData));
+
+                // แอบอัปเดตหน้าจอให้เนียนๆ ไม่ให้ครูสะดุด
+                updateGlobalDropdowns(); 
+                if (document.getElementById('tab-students').classList.contains('active')) renderStudentTable(); 
+                if (document.getElementById('tab-activities').classList.contains('active')) renderActivities(); 
+                if (document.getElementById('tab-scan').classList.contains('active')) loadScanHistory();
+                if (document.getElementById('tab-check').classList.contains('active')) loadBulkTable();
+
+                if (!cachedData) { 
+                    switchTab('tab-scan');
+                }
+            } catch (error) { 
+                console.error("Background sync error:", error); 
+            } finally {
+                hideLoader();
+            }
         }
 
+        
         // -------------------------------------------------------------
         // NAVIGATION & UI
         // -------------------------------------------------------------
