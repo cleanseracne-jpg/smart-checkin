@@ -1019,15 +1019,21 @@ async function initApp() {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
             
+            // สั่งให้โหลดข้อมูลใหม่ทุกครั้งที่เปลี่ยนหน้า
             if(tabId === 'tab-check') loadBulkTable();
             else if(tabId === 'tab-summary') triggerReportRender();
             else if(tabId === 'tab-students') renderStudentTable();
             else if(tabId === 'tab-scan') loadScanHistory(); 
+            else if(tabId === 'tab-activities') renderActivities(); // ⭐️ เพิ่มบรรทัดนี้ เพื่อให้วาดชิ้นงาน
             
+            // จัดการเรื่องกล้องและการโฟกัส
             if(tabId !== 'tab-scan' && html5QrCode) {
                 try { stopCamera(); } catch(e){}
             } else if (tabId === 'tab-scan') {
-                setTimeout(() => { document.getElementById('barcode-input').focus(); }, 200); 
+                setTimeout(() => { 
+                    const barcodeInput = document.getElementById('barcode-input');
+                    if(barcodeInput) barcodeInput.focus(); 
+                }, 200); 
             }
         }
 
