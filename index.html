@@ -944,11 +944,15 @@ const api = {
             hideLoader();
         }
 
+
         function logout() { 
+            // ⭐️ เพิ่มการล้างข้อมูล Cache ทั้งหมดตอนกดออกจากระบบ เพื่อแก้ปัญหาหน้าจอค้าง
             localStorage.removeItem('att_user'); 
+            localStorage.removeItem('app_data_cache'); 
             location.reload(); 
         }
-async function initApp() {
+
+        async function initApp() {
             document.getElementById('auth-screen').classList.add('hidden');
             document.getElementById('main-app').classList.remove('hidden');
             document.getElementById('main-app').classList.add('flex');
@@ -962,55 +966,65 @@ async function initApp() {
                 document.getElementById('print-school-logo').src = currentUser.logo;
             }
             
-            // ⭐️ 1. โหลดข้อมูลจากความจำเครื่อง (Cache) ก่อน เพื่อความรวดเร็ว
-            const cachedData = localStorage.getItem('app_data_cache');
-            if (cachedData) {
-                appData = JSON.parse(cachedData);
-                updateGlobalDropdowns(); 
-                renderStudentTable(); 
-                renderActivities(); 
-                switchTab('tab-scan');
-                // โชว์แค่ Toast เล็กๆ ไม่บังหน้าจอ
-                Swal.fire({ title: 'กำลังโหลดข้อมูลพื้นหลัง', icon: 'info', timer: 2000, showConfirmButton: false, toast: true, position: 'bottom-end' });
-            } else {
-                // ถ้าเพิ่งเข้าครั้งแรกจริงๆ ค่อยโชว์ตัวโหลดหมุนๆ บังหน้าจอ
-                showLoader("กำลังดึงข้อมูลครั้งแรก...");
+            let hasValidCache = false;
+
+            // ⭐️ 1. ดึงข้อมูลจาก Cache และตรวจสอบว่า "มีข้อมูลจริงๆ ไม่ใช่ช่องโหว่"
+            try {
+                const cachedData = localStorage.getItem('app_data_cache');
+                if (cachedData) {
+                    const parsedData = JSON.parse(cachedData);
+                    // เช็คว่ามีนักเรียนและกิจกรรมจริงๆ ถึงจะยอมใช้ Cache
+                    if (parsedData && parsedData.students && parsedData.students.length > 0) {
+                        appData = parsedData;
+                        hasValidCache = true;
+                        updateGlobalDropdowns(); 
+                        if (document.getElementById('tab-students').classList.contains('active')) renderStudentTable(); 
+                        if (document.getElementById('tab-activities').classList.contains('active')) renderActivities(); 
+                        switchTab('tab-scan');
+                        Swal.fire({ title: 'ซิงค์ข้อมูลล่าสุดแล้ว', icon: 'success', timer: 1000, showConfirmButton: false, toast: true, position: 'bottom-end' });
+                    }
+                }
+            } catch(e) { console.error("Cache Error", e); }
+
+            // ถ้าไม่มี Cache ที่สมบูรณ์ ให้บังคับโชว์หน้าโหลด
+            if (!hasValidCache) {
+                showLoader("กำลังดึงข้อมูลจาก Google Sheets...");
             }
 
-            // ⭐️ 2. แอบซิงค์ข้อมูลจาก Google Sheets อยู่หลังบ้านแบบเงียบๆ
+            // ⭐️ 2. ดึงข้อมูลใหม่จากฐานข้อมูล
             try {
                 const freshData = await api.call('getAppData');
                 
-                if (freshData.students) {
+                // ตรวจสอบความถูกต้องของข้อมูลก่อนบันทึก
+                if (freshData && freshData.students && freshData.activities) {
                     freshData.students = freshData.students.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
-                }
-                if (freshData.activities) {
                     freshData.activities = freshData.activities.filter(row => row && row.length > 3 && String(row[3]).trim() !== "");
-                }
-                if (!freshData.scoreLogs) freshData.scoreLogs = []; 
-                if (!freshData.attendance) freshData.attendance = []; 
+                    if (!freshData.scoreLogs) freshData.scoreLogs = []; 
+                    if (!freshData.attendance) freshData.attendance = []; 
 
-                // อัปเดตข้อมูลใหม่ และบันทึกลงความจำเครื่อง
-                appData = freshData;
-                localStorage.setItem('app_data_cache', JSON.stringify(appData));
+                    // อัปเดตข้อมูลและบันทึกลง Cache เฉพาะเมื่อข้อมูลสมบูรณ์เท่านั้น!
+                    appData = freshData;
+                    localStorage.setItem('app_data_cache', JSON.stringify(appData));
 
-                // แอบอัปเดตหน้าจอให้เนียนๆ ไม่ให้ครูสะดุด
-                updateGlobalDropdowns(); 
-                if (document.getElementById('tab-students').classList.contains('active')) renderStudentTable(); 
-                if (document.getElementById('tab-activities').classList.contains('active')) renderActivities(); 
-                if (document.getElementById('tab-scan').classList.contains('active')) loadScanHistory();
-                if (document.getElementById('tab-check').classList.contains('active')) loadBulkTable();
+                    // อัปเดตหน้าจอทันที
+                    updateGlobalDropdowns(); 
+                    if (document.getElementById('tab-students').classList.contains('active')) renderStudentTable(); 
+                    if (document.getElementById('tab-activities').classList.contains('active')) renderActivities(); 
+                    if (document.getElementById('tab-scan').classList.contains('active')) loadScanHistory();
+                    if (document.getElementById('tab-check').classList.contains('active')) loadBulkTable();
 
-                if (!cachedData) { 
-                    switchTab('tab-scan');
+                    if (!hasValidCache) switchTab('tab-scan');
                 }
             } catch (error) { 
                 console.error("Background sync error:", error); 
+                // แจ้งเตือนเฉพาะตอนที่ระบบไม่มีข้อมูลในหัวเลย
+                if (!hasValidCache) {
+                    Swal.fire('เชื่อมต่อขัดข้อง', 'เซิร์ฟเวอร์ Google ตอบสนองช้า กรุณากดปุ่มออกจากระบบแล้วเข้าใหม่', 'warning');
+                }
             } finally {
                 hideLoader();
             }
         }
-
         
         // -------------------------------------------------------------
         // NAVIGATION & UI
