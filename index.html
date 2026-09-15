@@ -817,41 +817,73 @@
             return url;
         }
 const api = {
-  call: async (funcName, ...args) => {
-    try {
-      const response = await fetch(WEB_APP_URL, {
-        method: 'POST',
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: funcName, args: args }),
-        redirect: "follow"
-      });
+    call: async (funcName, ...args) => {
+        let retries = 3; // จำนวนครั้งที่จะพยายามส่งซ้ำถ้าเน็ตกระตุกหรือ Google คัดกรอง
+        let delay = 1000; // รอ 1 วินาทีก่อนพยายามส่งใหม่
 
-      if (!response.ok) {
-        throw new Error('ติดต่อเซิร์ฟเวอร์ไม่ได้');
-      }
+        for (let i = 0; i < retries; i++) {
+            try {
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: funcName, args: args }),
+                    redirect: "follow"
+                });
 
-      const json = await response.json();
+                if (!response.ok) {
+                    if (i === retries - 1) throw new Error('เซิร์ฟเวอร์ไม่ตอบสนอง (HTTP ' + response.status + ')');
+                    await new Promise(r => setTimeout(r, delay));
+                    continue; // โดนตัดสาย ลองส่งใหม่
+                }
 
-      if (json.status === 'success') {
-        // คืน status กลับไปด้วย เพื่อให้โค้ดเดิมที่เช็ก res.status ใช้งานต่อได้
-        if (json.data && typeof json.data === 'object' && !Array.isArray(json.data)) {
-          return { status: 'success', ...json.data };
+                const text = await response.text();
+                
+                // ดักจับกรณี Google เออเร่อส่งหน้าเว็บ HTML กลับมาแทนข้อมูล JSON
+                if (text.includes('<html') || text.includes('<!DOCTYPE')) {
+                    if (i === retries - 1) throw new Error('Google Sheets ปฏิเสธการเชื่อมต่อ');
+                    await new Promise(r => setTimeout(r, delay));
+                    continue; // ลองส่งใหม่
+                }
+
+                const json = JSON.parse(text);
+
+                if (json.status === 'success') {
+                    if (json.data && typeof json.data === 'object' && !Array.isArray(json.data)) {
+                        return { status: 'success', ...json.data };
+                    }
+                    return { status: 'success', data: json.data };
+                }
+
+                throw new Error(String(json.message || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์').replace(/^Error:\s*/, ''));
+
+            } catch (error) {
+                // ถ้าพยายามส่งซ้ำครบ 3 ครั้งแล้วยังพัง
+                if (i === retries - 1) {
+                    // แยกการแจ้งเตือน: ถ้าเป็นตอนล็อกอิน หรือเปิดเว็บครั้งแรก ให้เด้งกลางจอ
+                    if (funcName === 'loginUser' || funcName === 'registerUser' || funcName === 'getAppData') {
+                        Swal.fire({ title: 'เกิดข้อผิดพลาด', text: error.message, icon: 'error' });
+                    } else {
+                        // ⭐️ ถ้าเป็นการกดให้คะแนน/เช็คชื่อ จะไม่ให้มีป๊อปอัปมาบังหน้าจอขัดจังหวะครูเด็ดขาด
+                        // จะแจ้งเตือนแค่ Toast เล็กๆ มุมขวาบน (เพราะข้อมูลเซฟลง iPad ไปแล้ว)
+                        Swal.fire({ 
+                            title: 'การซิงค์ล่าช้า', 
+                            text: 'เซฟลงเครื่องแล้ว แต่เน็ตอาจมีปัญหา', 
+                            icon: 'warning', 
+                            toast: true, 
+                            position: 'top-end', 
+                            timer: 3000, 
+                            showConfirmButton: false 
+                        });
+                        console.error("Background sync failed:", error);
+                    }
+                    throw error;
+                }
+                // ถ้ายังไม่ครบ 3 ครั้ง ให้รอ 1 วิ แล้ววนลูปทำงานใหม่เงียบๆ
+                await new Promise(r => setTimeout(r, delay));
+            }
         }
-        return { status: 'success', data: json.data };
-      }
-
-      throw new Error(String(json.message || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์').replace(/^Error:\s*/, ''));
-    } catch (error) {
-      Swal.fire({
-        title: 'เกิดข้อผิดพลาด',
-        text: error.message,
-        icon: 'error'
-      });
-      throw error;
     }
-  }
 };
-
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playSound(type) {
             if(audioCtx.state === 'suspended') audioCtx.resume();
