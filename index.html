@@ -215,8 +215,7 @@
                                 <span>เลือกชิ้นงาน / กิจกรรม</span>
                                 <span id="scan-act-info"></span>
                             </label>
-                            <select id="scan-activity" class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white/50 text-sm font-semibold text-indigo-700 disabled:opacity-50 disabled:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" disabled onchange="showActivityInfo('scan'); loadScanHistory()"></select>
-                        </div>
+<select id="scan-activity" class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white/50 text-sm font-semibold text-indigo-700 disabled:opacity-50 disabled:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" disabled onchange="showActivityInfo('scan'); loadScanHistory(); document.getElementById('barcode-input').focus();"></select>                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -240,8 +239,7 @@
                             </div>
                             <div class="p-4 bg-gray-50/80 flex-1 text-center border-t border-gray-100">
                                 <label for="barcode-input" class="block text-sm font-bold text-gray-700 mb-2 cursor-pointer"><i class="fas fa-barcode text-lg mr-1 text-indigo-600"></i> ใช้เครื่องยิงบาร์โค้ด USB เสียบแล้วยิงได้เลย!</label>
-                                <input type="text" id="barcode-input" placeholder="เคอร์เซอร์จะกระพริบที่นี่อัตโนมัติ..." class="w-full max-w-sm mx-auto px-4 py-3 border-2 border-indigo-300 rounded-xl focus:ring-4 focus:ring-indigo-100 focus:border-indigo-600 outline-none text-center font-bold tracking-widest text-lg shadow-inner bg-white transition" onkeydown="handleBarcodeInput(event)">
-                            </div>
+<input type="text" id="barcode-input" name="usb_barcode_scanner" autocomplete="one-time-code" onfocus="if(currentUser && this.value === currentUser.email) this.value = '';" placeholder="พร้อมสแกนอัตโนมัติ (ไม่ต้องคลิกในช่อง)..." class="w-full max-w-sm mx-auto px-4 py-3 border-2 border-indigo-300 rounded-xl focus:ring-4 focus:ring-indigo-100 focus:border-indigo-600 outline-none text-center font-bold tracking-widest text-lg shadow-inner bg-white transition" onkeydown="handleBarcodeInput(event)">                            </div>
                         </div>
 
                         <div class="bg-white/90 backdrop-blur rounded-2xl shadow-sm border border-white/50 flex flex-col h-[400px] md:h-auto">
@@ -714,7 +712,7 @@
        // ==========================================
         // 🚀 ดักจับการสแกนบาร์โค้ดอัตโนมัติ (แก้สแกนไม่ติด/รหัสหาย 100%)
         // ==========================================
-        let lastScanTime = 0; // ตัวแปรเก็บเวลาเช็คความเร็วเครื่องสแกน
+       let lastScanTime = 0; // ตัวแปรเก็บเวลาเช็คความเร็วเครื่องสแกน
 
         document.addEventListener('keydown', function(e) {
             // 1. ทำงานเฉพาะตอนอยู่หน้า "สแกน" และไม่มีป๊อปอัปเด้งค้างอยู่
@@ -726,35 +724,43 @@
 
             const barcodeInput = document.getElementById('barcode-input');
             const activeElement = document.activeElement;
+            const scanFilters = ['scan-date', 'scan-subject', 'scan-activity'];
 
-            // 3. ปล่อยผ่านถ้ากำลังพิมพ์ช่องอื่นอยู่
-            if ((activeElement.tagName === 'INPUT' || activeElement.tagName === 'SELECT' || activeElement.tagName === 'TEXTAREA') && activeElement !== barcodeInput) {
+            // 3. ปล่อยผ่านเฉพาะกรณีกำลังพิมพ์ในช่องอื่นที่ไม่ใช่ตัวเลือกหน้าสแกน
+            if ((activeElement.tagName === 'INPUT' || activeElement.tagName === 'SELECT' || activeElement.tagName === 'TEXTAREA') && activeElement !== barcodeInput && !scanFilters.includes(activeElement.id)) {
                 return;
+            }
+
+            // ล้างอีเมลออกทันทีหากเบราว์เซอร์แอบเติมไว้
+            if (currentUser && currentUser.email && barcodeInput.value === currentUser.email) {
+                barcodeInput.value = '';
             }
 
             const currentTime = Date.now();
 
-            // 4. ถ้าไม่ได้โฟกัสที่ช่องรับบาร์โค้ด ให้จัดการดึงเคอร์เซอร์
-            if(activeElement !== barcodeInput) {
-                // ถ้าระยะเวลาห่างจากการยิงครั้งก่อนเกิน 100 มิลลิวินาที 
-                // ถือว่าเป็นการเริ่มยิงบาร์โค้ดคนใหม่ (เคลียร์ค่าเก่าทิ้ง ป้องกันรหัสค้าง)
-                if (currentTime - lastScanTime > 100) {
+            // 4. ดึงค่าจากเครื่องสแกนอัตโนมัติโดยไม่ต้องคลิกในช่อง
+            if (activeElement !== barcodeInput) {
+                if (scanFilters.includes(activeElement.id)) {
+                    activeElement.blur();
+                }
+
+                if (currentTime - lastScanTime > 300) {
                     barcodeInput.value = ''; 
                 }
                 
                 barcodeInput.focus();
                 
-                // ใช้ += เพื่อสะสมตัวเลขไปเรื่อยๆ จนกว่าคอมพิวเตอร์จะดึงโฟกัสมาที่กล่องได้สำเร็จ
                 if (e.key.length === 1) {
                     e.preventDefault();
                     barcodeInput.value += e.key;
+                } else if (e.key === 'Enter' && barcodeInput.value.trim() !== '') {
+                    e.preventDefault();
+                    handleBarcodeInput({ key: 'Enter', preventDefault: function(){}, target: barcodeInput });
                 }
             }
             
-            // อัปเดตเวลาล่าสุด
             lastScanTime = currentTime;
         });
-
         // -------------------------------------------------------------
         // DATE PARSERS
         // -------------------------------------------------------------
@@ -1605,6 +1611,14 @@
                 
                 let code = e.target.value.trim(); 
                 e.target.value = ''; 
+
+                // ป้องกันกรณีเบราว์เซอร์เติมอีเมลปนมากับรหัสบาร์โค้ด
+                if (currentUser && currentUser.email) {
+                    if (code === currentUser.email) return;
+                    if (code.startsWith(currentUser.email)) {
+                        code = code.slice(currentUser.email.length).trim();
+                    }
+                }
                 
                 if(code) {
                     if(isScanningProcess) return; 
