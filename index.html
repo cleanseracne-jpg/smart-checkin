@@ -17,13 +17,31 @@
 
     <style>
         body { 
+
             font-family: 'Prompt', sans-serif; 
-            background-color: #f3f4f6; 
-            background-image: url('https://i.postimg.cc/50j0qFYV/Gemini-Generated-Image-(1).png');
+
+            background-color: #312e81; 
+
+            background-image: 
+
+                url('https://i.postimg.cc/50j0qFYV/Gemini-Generated-Image-(1).png'),
+
+                linear-gradient(135deg, #1e1b4b 0%, #4338ca 50%, #7e22ce 100%);
+
             background-size: cover;
+
             background-position: center;
+
             background-attachment: fixed;
+
             background-repeat: no-repeat;
+
+        }
+
+        body.bg-fallback {
+
+            background-image: linear-gradient(135deg, #1e1b4b 0%, #4338ca 50%, #7e22ce 100%) !important;
+
         }
         .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.2); }
         .tab-content { display: none; animation: fadeIn 0.3s ease-in-out; }
@@ -816,73 +834,138 @@
             }
             return url;
         }
-const api = {
-    call: async (funcName, ...args) => {
-        let retries = 3; // จำนวนครั้งที่จะพยายามส่งซ้ำถ้าเน็ตกระตุกหรือ Google คัดกรอง
-        let delay = 1000; // รอ 1 วินาทีก่อนพยายามส่งใหม่
+    call: async function(funcName) {
 
-        for (let i = 0; i < retries; i++) {
+        var args = Array.prototype.slice.call(arguments, 1);
+
+        var retries = 3; // จำนวนครั้งที่จะพยายามส่งซ้ำถ้าเน็ตกระตุกหรือ Google คัดกรอง
+
+        var delay = 1000; // รอ 1 วินาทีก่อนพยายามส่งใหม่
+
+
+
+        for (var i = 0; i < retries; i++) {
+
             try {
-                const response = await fetch(WEB_APP_URL, {
+
+                var response = await fetch(WEB_APP_URL, {
+
                     method: 'POST',
+
                     headers: { "Content-Type": "text/plain;charset=utf-8" },
+
                     body: JSON.stringify({ action: funcName, args: args }),
+
                     redirect: "follow"
+
                 });
 
+
+
                 if (!response.ok) {
+
                     if (i === retries - 1) throw new Error('เซิร์ฟเวอร์ไม่ตอบสนอง (HTTP ' + response.status + ')');
-                    await new Promise(r => setTimeout(r, delay));
+
+                    await new Promise(function(r) { setTimeout(r, delay); });
+
                     continue; // โดนตัดสาย ลองส่งใหม่
+
                 }
 
-                const text = await response.text();
+
+
+                var text = await response.text();
+
                 
+
                 // ดักจับกรณี Google เออเร่อส่งหน้าเว็บ HTML กลับมาแทนข้อมูล JSON
-                if (text.includes('<html') || text.includes('<!DOCTYPE')) {
+
+                if (text.indexOf('<html') !== -1 || text.indexOf('<!DOCTYPE') !== -1) {
+
                     if (i === retries - 1) throw new Error('Google Sheets ปฏิเสธการเชื่อมต่อ');
-                    await new Promise(r => setTimeout(r, delay));
+
+                    await new Promise(function(r) { setTimeout(r, delay); });
+
                     continue; // ลองส่งใหม่
+
                 }
 
-                const json = JSON.parse(text);
+
+
+                var json = JSON.parse(text);
+
+
 
                 if (json.status === 'success') {
+
                     if (json.data && typeof json.data === 'object' && !Array.isArray(json.data)) {
-                        return { status: 'success', ...json.data };
+
+                        return Object.assign({ status: 'success' }, json.data);
+
                     }
+
                     return { status: 'success', data: json.data };
+
                 }
+
+
 
                 throw new Error(String(json.message || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์').replace(/^Error:\s*/, ''));
 
+
+
             } catch (error) {
+
                 // ถ้าพยายามส่งซ้ำครบ 3 ครั้งแล้วยังพัง
+
                 if (i === retries - 1) {
+
                     // แยกการแจ้งเตือน: ถ้าเป็นตอนล็อกอิน หรือเปิดเว็บครั้งแรก ให้เด้งกลางจอ
+
                     if (funcName === 'loginUser' || funcName === 'registerUser' || funcName === 'getAppData') {
+
                         Swal.fire({ title: 'เกิดข้อผิดพลาด', text: error.message, icon: 'error' });
+
                     } else {
-                        // ⭐️ ถ้าเป็นการกดให้คะแนน/เช็คชื่อ จะไม่ให้มีป๊อปอัปมาบังหน้าจอขัดจังหวะครูเด็ดขาด
-                        // จะแจ้งเตือนแค่ Toast เล็กๆ มุมขวาบน (เพราะข้อมูลเซฟลง iPad ไปแล้ว)
+
+                        // ถ้าเป็นการกดให้คะแนน/เช็คชื่อ จะไม่ให้มีป๊อปอัปมาบังหน้าจอขัดจังหวะครูเด็ดขาด
+
                         Swal.fire({ 
+
                             title: 'การซิงค์ล่าช้า', 
+
                             text: 'เซฟลงเครื่องแล้ว แต่เน็ตอาจมีปัญหา', 
+
                             icon: 'warning', 
+
                             toast: true, 
+
                             position: 'top-end', 
+
                             timer: 3000, 
+
                             showConfirmButton: false 
+
                         });
+
                         console.error("Background sync failed:", error);
+
                     }
+
                     throw error;
+
                 }
+
                 // ถ้ายังไม่ครบ 3 ครั้ง ให้รอ 1 วิ แล้ววนลูปทำงานใหม่เงียบๆ
-                await new Promise(r => setTimeout(r, delay));
+
+                await new Promise(function(r) { setTimeout(r, delay); });
+
             }
+
         }
+
     }
+
 };
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playSound(type) {
@@ -920,9 +1003,33 @@ const api = {
         }
 
         // -------------------------------------------------------------
+
         // INIT & AUTH
+
         // -------------------------------------------------------------
+
+        function verifyBackgroundImage() {
+
+            const bgTest = new Image();
+
+            bgTest.onerror = function() {
+
+                document.body.classList.add('bg-fallback');
+
+            };
+
+            bgTest.src = 'https://i.postimg.cc/50j0qFYV/Gemini-Generated-Image-(1).png';
+
+        }
+
+
+
         window.onload = async () => {
+
+            verifyBackgroundImage();
+
+
+
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('scan-date').value = today;
             document.getElementById('chk-date').value = today;
