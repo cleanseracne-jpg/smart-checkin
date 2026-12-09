@@ -825,14 +825,22 @@
         };
 
         function getDirectImageUrl(url) {
+
             if (!url) return '';
+
             url = url.trim();
-            const driveRegex = /(?:https?:\/\/)?(?:drive\.google\.com\/(?:file\/d\/|open\?id=)|docs\.google\.com\/uc\?id=)([a-zA-Z0-9_-]+)/;
+
+            const driveRegex = /(?:https?:\/\/)?(?:drive|docs)\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([a-zA-Z0-9_-]+)/;
+
             const match = url.match(driveRegex);
+
             if (match && match[1]) {
-                return `https://lh3.googleusercontent.com/d/${match[1]}`;
+
+                return `https://lh3.googleusercontent.com/d/${match[1]}=w600`;
+
             }
-           return url;
+
+            return url;
 
         }
 
