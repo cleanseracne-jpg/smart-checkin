@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <meta name="referrer" content="no-referrer">
+
     <title>ระบบเช็คชื่ออัจฉริยะ Pro (Standalone)</title>
     
     <!-- Libraries -->
@@ -24,9 +27,11 @@
 
             background-image: 
 
-                url('https://i.postimg.cc/50j0qFYV/Gemini-Generated-Image-(1).png'),
+                url('bg.png'),
 
                 linear-gradient(135deg, #1e1b4b 0%, #4338ca 50%, #7e22ce 100%);
+
+
 
             background-size: cover;
 
@@ -99,7 +104,9 @@
     <div id="auth-screen" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white/90 rounded-2xl shadow-2xl w-full max-w-md p-8 glass">
             <div class="text-center mb-8">
-                <img src="https://i.postimg.cc/j2jHbQXy/Gemini-Generated-Image-2ur14x2ur14x2ur1.png" alt="Web Logo" class="w-24 h-24 mx-auto mb-4 rounded-2xl shadow-md object-cover">
+
+                <img src="logo.png" onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/3135/3135755.png';" alt="Web Logo" class="w-24 h-24 mx-auto mb-4 rounded-2xl shadow-md object-cover">
+
                 <h1 class="text-2xl font-bold text-gray-800">ระบบเช็คชื่ออัจฉริยะ</h1>
                 <p class="text-sm text-gray-500" id="auth-subtitle">ลงชื่อเข้าใช้เพื่อจัดการห้องเรียนของคุณ</p>
             </div>
@@ -134,9 +141,13 @@
         <!-- Header -->
         <header class="bg-white/80 backdrop-blur-md shadow-sm z-10 px-4 py-3 flex justify-between items-center no-print border-b border-white/20">
             <div class="flex items-center gap-3">
-                <div id="head-logo-container" class="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-white font-bold text-xl overflow-hidden shadow-sm">
-                    <img src="https://i.postimg.cc/j2jHbQXy/Gemini-Generated-Image-2ur14x2ur14x2ur1.png" alt="Web Logo" class="w-full h-full object-cover">
+                div id="head-logo-container" class="w-10 h-10 bg-white rounded-lg flex items-center justify-center text-white font-bold text-xl overflow-hidden shadow-sm">
+
+                    <img src="logo.png" onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/3135/3135755.png';" alt="Web Logo" class="w-full h-full object-cover">
+
                 </div>
+
+
                 <div>
                     <h1 class="font-bold text-lg leading-tight text-gray-800" id="head-school-name">โรงเรียน</h1>
                     <p class="text-xs text-gray-500">ระบบเช็คชื่ออัจฉริยะ (Web Version)</p>
