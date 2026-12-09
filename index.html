@@ -824,25 +824,27 @@
                     (String(logStdNum).trim() === String(targetStdNum).trim() && String(logClass).trim() === String(targetClass).trim()));
         };
 
-        function getDirectImageUrl(url) {
+      function getDirectImageUrl(url) {
 
             if (!url) return '';
 
             url = url.trim();
 
-            const driveRegex = /(?:https?:\/\/)?(?:drive|docs)\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([a-zA-Z0-9_-]+)/;
+            const driveRegex = /(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=|thumbnail\?.*id=)|docs\.google\.com\/uc\?.*id=|lh3\.googleusercontent\.com\/d\/)([a-zA-Z0-9_-]{15,})/;
 
             const match = url.match(driveRegex);
 
             if (match && match[1]) {
 
-                return `https://lh3.googleusercontent.com/d/${match[1]}=w600`;
+                return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000`;
 
             }
 
             return url;
 
         }
+
+
 
 
 
@@ -1839,13 +1841,11 @@
 
                     return `
                     <div onclick="openCardScorePopup('${s[0]}', '${safeName}', ${dailyFlag})" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden cursor-pointer hover:shadow-md hover:-translate-y-1 transition transform duration-200 pb-3">
-                        <div class="h-32 bg-indigo-50/50 relative overflow-hidden flex justify-center items-center">
+                        <div class="h-40 bg-indigo-50/50 relative overflow-hidden flex justify-center items-center">
 
-                            <div class="w-[74px] h-[74px] bg-white rounded-full flex items-center justify-center border-4 border-white overflow-hidden shadow-sm z-10">
+                            <div class="w-28 h-28 bg-white rounded-full flex items-center justify-center border-4 border-white overflow-hidden shadow-md z-10">
 
                                 <img src="${imgUrl}" class="w-full h-full object-cover object-top" onerror="this.src='https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s[3])}&backgroundColor=e2e8f0'">
-
-                            </div>
                             <div class="absolute bottom-2 right-2 z-20">
                                 <span class="text-white font-bold text-[10px] bg-indigo-500 px-2 py-0.5 rounded-md shadow-sm">เลขที่ ${s[1]}</span>
                             </div>
