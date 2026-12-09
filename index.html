@@ -832,9 +832,15 @@
             if (match && match[1]) {
                 return `https://lh3.googleusercontent.com/d/${match[1]}`;
             }
-            return url;
+           return url;
+
         }
-    call: async function(funcName) {
+
+
+
+        const api = {
+
+            call: async function(funcName) {
 
         var args = Array.prototype.slice.call(arguments, 1);
 
