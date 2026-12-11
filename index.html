@@ -2179,108 +2179,185 @@
             }
         }
 
-        async function submitCardScore(studentId, studentName) {
-            // ดึงค่าคะแนนและหมายเหตุจากฟอร์มในป๊อปอัป
-            const points = document.getElementById('card-score-input').value;
-            const note = document.getElementById('card-score-note').value;
-            
-            // ตรวจสอบว่ากรอกคะแนนหรือยัง
-            if(points === "") {
-                return Swal.showValidationMessage('กรุณากรอกคะแนน');
+function getUnsyncedScoreQueue() {
+
+            try { return JSON.parse(localStorage.getItem('unsynced_score_queue')) || []; } catch (e) { return []; }
+
+        }
+
+
+
+        function saveUnsyncedScoreQueue(q) {
+
+            localStorage.setItem('unsynced_score_queue', JSON.stringify(q));
+
+            updateSyncBadge();
+
+        }
+
+
+
+        function updateSyncBadge() {
+
+            let badge = document.getElementById('sync-queue-badge');
+
+            if (!badge) {
+
+                badge = document.createElement('button');
+
+                badge.id = 'sync-queue-badge';
+
+                badge.onclick = flushUnsyncedScores;
+
+                badge.className = 'fixed bottom-16 md:bottom-5 right-5 z-50 bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-2.5 rounded-full shadow-xl text-xs flex items-center gap-2 transition';
+
+                document.body.appendChild(badge);
+
             }
+
+            const q = getUnsyncedScoreQueue();
+
+            if (q.length > 0) {
+
+                badge.style.display = 'flex';
+
+                badge.innerHTML = `<i class="fas fa-sync-alt fa-spin"></i> รอส่งเข้า Sheet (${q.length} รายการ) - คลิกส่งซ้ำ`;
+
+            } else {
+
+                badge.style.display = 'none';
+
+            }
+
+        }
+
+
+
+        async function flushUnsyncedScores() {
+
+            const q = getUnsyncedScoreQueue();
+
+            if (q.length === 0) return;
+
+            for (const item of q) {
+
+                try {
+
+                    const res = await api.call('saveScoreLog', item.data);
+
+                    if (res && res.status === 'success') {
+
+                        const latestQ = getUnsyncedScoreQueue().filter(x => x.clientLogId !== item.clientLogId);
+
+                        saveUnsyncedScoreQueue(latestQ);
+
+                    }
+
+                } catch (e) {
+
+                    console.error("Retry sync failed:", e);
+
+                    break;
+
+                }
+
+            }
+
+        }
+
+
+
+        async function submitCardScore(studentId, studentName) {
+
+            const points = document.getElementById('card-score-input').value;
+
+            const note = document.getElementById('card-score-note').value;
+
             
-            // เคลียร์สถานะการเปิดโมดอล และปิดป๊อปอัปทันทีเพื่อความลื่นไหล
+
+            if (points === "") {
+
+                return Swal.showValidationMessage('กรุณากรอกคะแนน');
+
+            }
+
+            
+
             isModalOpen = false; 
+
             Swal.close();
 
-            // ตรวจสอบ ID กิจกรรม และ วันที่ ตามหน้าจอที่เปิดใช้งานอยู่จริง
+
+
+            // ดึงรหัสวิชาและวันที่ตามแท็บที่เปิดใช้งานอยู่จริง
 
             const isScanTab = document.getElementById('tab-scan').classList.contains('active');
 
             const actId = isScanTab ? document.getElementById('scan-activity').value : document.getElementById('chk-activity').value;
 
-            const dateVal = isScanTab ? document.getElementById('scan-date').value : document.getElementById('chk-date').value;
-
+            const dateVal = isScanTab ? document.getElementById('scan-date').value : document.getElementById('chk-date').value; 
 
             
-            // แยกส่วนประกอบของวันที่เพื่อจัดฟอร์แมต Timestamp ภาษาไทยลงแผ่นงาน Sheets
+
             const dateParts = dateVal.split('-');
+
             const sYear = parseInt(dateParts[0], 10);
+
             const sMonth = parseInt(dateParts[1], 10);
+
             const sDay = parseInt(dateParts[2], 10);
+
             
+
             const dNow = new Date();
+
             const timeStr = `${String(dNow.getHours()).padStart(2, '0')}:${String(dNow.getMinutes()).padStart(2, '0')}:${String(dNow.getSeconds()).padStart(2, '0')}`;
+
             const timestamp = `${String(sDay).padStart(2, '0')}/${String(sMonth).padStart(2, '0')}/${sYear} ${timeStr}`;
+
             
-            // ค้นหาข้อมูลวิชา และข้อมูลนักเรียนจากฐานข้อมูลภายในแอป
+
             const actInfo = appData.activities.find(a => a[0] === actId);
+
             const studentInfo = appData.students.find(s => s[0] === studentId);
 
-            // จัดเตรียม Object ข้อมูลเตรียมส่งไปเซิร์ฟเวอร์หลังบ้าน
+            const clientLogId = 'sco_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+
+
+
             const data = { 
+
+                clientLogId: clientLogId,
+
                 studentId: studentId, 
+
                 activityId: actId, 
+
                 points: points, 
+
                 note: note, 
+
                 timestamp: timestamp, 
+
                 userId: currentUser.id,
+
                 actName: actInfo ? `[${actInfo[2]}] ${actInfo[3]}` : "",
+
                 stdNum: studentInfo ? studentInfo[1] : "",
+
                 stdName: studentInfo ? studentInfo[3] : "",
+
                 stdClass: studentInfo ? studentInfo[4] : ""
+
             };
+
+
+
+            const logRow = [clientLogId, timestamp, actId, data.actName, studentId, data.stdNum, data.stdName, data.stdClass, points, note, currentUser.id];
+
             
-            // เล่นเสียงสัญญาณบันทึกข้อมูลสำเร็จ
+
             playSound('success');
-            
-           // สร้าง Log ชั่วคราวนำหน้าไปก่อนและอัปเดตแคชในเครื่องทันที
-
-            const tempLogId = 'temp_' + Date.now();
-
-            appData.scoreLogs.push([tempLogId, timestamp, actId, data.actName, studentId, data.stdNum, data.stdName, data.stdClass, points, note, currentUser.id]);
-
-            localStorage.setItem('app_data_cache', JSON.stringify(appData));
-            
-            // รีเฟรชส่วนแสดงผลให้เป็นปัจจุบันตามแผ่นหน้าจอที่คุณครูเปิดค้างไว้
-            if (document.getElementById('tab-check').classList.contains('active')) {
-                loadBulkTable(); 
-                renderScorePopupContent(studentId, studentName, actId);
-            } else if (document.getElementById('tab-scan').classList.contains('active')) {
-                loadScanHistory();
-            }
-
-            // แจ้งเตือนสถานะความสำเร็จมุมขวาบนแบบ Toast
-            Swal.fire({ 
-                title: 'สำเร็จ', 
-                text: `เพิ่ม ${points} คะแนน เรียบร้อย`, 
-                icon: 'success', 
-                timer: 1500, 
-                showConfirmButton: false, 
-                position: 'top-end', 
-                toast: true 
-            });
-
-            // คืนค่าโฟกัสกลับไปที่ช่องยิงบาร์โค้ดหลักหลังบาร์โค้ดบันทึกเสร็จ
-            setTimeout(() => {
-                const barcodeInput = document.getElementById('barcode-input');
-                if(barcodeInput) { 
-                    barcodeInput.value = ''; 
-                    barcodeInput.focus(); 
-                }
-            }, 300);
-
-            // ยิงข้อมูลขึ้นฐานข้อมูล Google Sheets ผ่านระบบ API หลังบ้าน
-            try {
-                const res = await api.call('saveScoreLog', data);
-                if(res.status === 'success') {
-                    const log = appData.scoreLogs.find(l => l[0] === tempLogId);
-                    if(log) log[0] = res.logId;
-                }
-            } catch(e) { 
-                console.error("Sync Failed", e); 
-            }
-        }
 
         function applyMasterScore() {
             const val = document.getElementById('master-score-input').value;
