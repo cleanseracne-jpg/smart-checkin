@@ -1397,29 +1397,64 @@
                     return;
                 }
 
-                // ✨ วนลูปสร้างแถวข้อมูลทีละคนตามลำดับที่บันทึก
+                 // วนลูปสร้างแถวข้อมูลทีละคนตามลำดับที่บันทึก พร้อมคำนวณคะแนนรวมสะสม
+
                 relevantLogs.forEach(log => {
+
                     const student = appData.students.find(s => s[0] === log[4] || (s[1] == log[5] && String(s[4]).trim() === String(log[7]).trim()));
+
                     if(!student) return;
+
                     const pointsVal = parseFloat(log[8]);
+
                     const points = pointsVal > 0 ? '+'+pointsVal : pointsVal;
+
+
+
+                    let totalStdScore = 0;
+
+                    appData.scoreLogs.forEach(l => {
+
+                        if (matchRecord(l[2], l[4], l[5], l[7], actId, student[0], student[1], student[4])) {
+
+                            let p = parseFloat(l[8]);
+
+                            if (!isNaN(p)) totalStdScore += p;
+
+                        }
+
+                    });
+
                     
+
                     let timePart = "";
+
                     const timeSplit = String(log[1]).trim().split(' ');
+
                     if (timeSplit.length > 1) timePart = timeSplit[1];
+
                     else timePart = log[1];
 
+
+
                     const li = document.createElement('li');
+
                     li.className = `p-3 flex justify-between items-center bg-indigo-50 border-l-4 border-indigo-500 mb-1 rounded-r shadow-sm`;
+
                     li.innerHTML = `<div><p class="font-bold text-sm text-gray-800">${student[3]}</p><p class="text-xs text-gray-500">ชั้น: ${student[4]} | เวลา: ${timePart}</p></div>
+
                                     <div class="flex items-center gap-2">
-                                        <span class="font-bold text-md text-indigo-700 bg-white px-3 py-1 rounded-lg shadow-sm border border-indigo-200">${points} คะแนน</span>
+
+                                        <span class="font-bold text-md text-indigo-700 bg-white px-3 py-1 rounded-lg shadow-sm border border-indigo-200">${points} คะแนน <span class="text-xs text-green-600">(รวม ${totalStdScore})</span></span>
+
                                         <button onclick="undoScore('${log[0]}')" class="text-red-400 hover:text-red-600 bg-white hover:bg-red-50 p-1.5 rounded-lg border border-red-100 transition shadow-sm" title="ลบข้อมูลนี้"><i class="fas fa-trash"></i></button>
+
                                     </div>`;
+
                     
-                    // ✨ ใช้ .prepend(li) แทน .appendChild(li) 
-                    // มันจะดันนักเรียนคนล่าสุดไปแทรกอยู่ "บรรทัดบนสุด" เสมอ โดยไม่ต้องพึ่งคำสั่ง Sort
+
                     logUl.prepend(li); 
+
                 });
             }
             
@@ -1815,24 +1850,68 @@
                      return;
                 }
 
-                // วาดตาราง
+              // วาดตาราง
+
                 tbody.innerHTML = filteredStudents.map(s => {
+
                     let currentVal = '';
+
+                    let sumScore = 0;
+
                     if (isDaily) {
-                        const attLogs = appData.attendance.filter(att => att[1] === cDate && att[3] === cActId && (att[5] === s[0] || (att[6] == s[1] && att[8] === s[4])));
+
+                        const attLogs = appData.attendance.filter(att => isSameDate(cDate, att[1]) && String(att[3]).trim() === String(cActId).trim() && (att[5] === s[0] || (att[6] == s[1] && String(att[8]).trim() === String(s[4]).trim())));
+
                         if (attLogs.length > 0) currentVal = attLogs[attLogs.length - 1][9];
+
+                    } else if (appData.scoreLogs) {
+
+                        for (let log of appData.scoreLogs) {
+
+                            const matchAct = String(log[2]).trim() === String(cActId).trim() || String(log[3]).trim() === String(actOpt.text).trim();
+
+                            const matchStd = matchRecord(log[2], log[4], log[5], log[7], cActId, s[0], s[1], s[4]);
+
+                            if (matchAct && matchStd) {
+
+                                let pts = parseFloat(log[8]);
+
+                                if (!isNaN(pts)) sumScore += pts;
+
+                            }
+
+                        }
+
                     }
 
+
+
                     let inputHtml = isDaily ? 
+
                         `<select class="bulk-input w-full px-2 py-1.5 border border-gray-200 rounded bg-white text-sm focus:ring-2 outline-none shadow-sm" data-sid="${s[0]}">
+
                             <option value="" ${currentVal === '' ? 'selected' : ''}>-- เลือก --</option>
+
                             <option value="มา" ${currentVal === 'มา' ? 'selected' : ''}>มา</option>
+
                             <option value="สาย" ${currentVal === 'สาย' ? 'selected' : ''}>สาย</option>
+
                             <option value="ลา" ${currentVal === 'ลา' ? 'selected' : ''}>ลา</option>
+
                             <option value="ขาด" ${currentVal === 'ขาด' ? 'selected' : ''}>ขาด</option>
+
                         </select>` : 
-                        `<input type="number" class="bulk-input w-full px-2 py-1.5 border border-gray-200 rounded bg-white text-center font-bold text-indigo-700 outline-none focus:ring-2 shadow-sm" data-sid="${s[0]}" placeholder="คะแนน">`;
+
+                        `<div class="flex items-center gap-2">
+
+                            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg whitespace-nowrap">รวม: ${sumScore}</span>
+
+                            <input type="number" class="bulk-input w-full px-2 py-1.5 border border-gray-200 rounded bg-white text-center font-bold text-indigo-700 outline-none focus:ring-2 shadow-sm" data-sid="${s[0]}" placeholder="+/- คะแนน">
+
+                        </div>`;
+
                     return `<tr class="hover:bg-gray-50/50"><td class="py-2 px-4 text-center font-bold text-gray-600">${s[1]}</td><td class="py-2 px-4 font-medium text-gray-800">${s[3]}</td><td class="py-2 px-4">${inputHtml}</td></tr>`;
+
                 }).join('');
 
                 // วาดการ์ด
@@ -1906,7 +1985,10 @@
         }
 
         function openCardScorePopup(studentId, studentName, isDaily) {
-            const actId = document.getElementById('chk-activity').value || document.getElementById('scan-activity').value;
+
+            const isScanTab = document.getElementById('tab-scan').classList.contains('active');
+
+            const actId = isScanTab ? document.getElementById('scan-activity').value : document.getElementById('chk-activity').value;
 
             if (isDaily) {
                 Swal.fire({
@@ -2111,9 +2193,15 @@
             isModalOpen = false; 
             Swal.close();
 
-            // ตรวจสอบ ID กิจกรรม และ วันที่ จากหน้าแผ่นงาน
-            const actId = document.getElementById('chk-activity').value || document.getElementById('scan-activity').value;
-            const dateVal = document.getElementById('chk-date').value || document.getElementById('scan-date').value; 
+            // ตรวจสอบ ID กิจกรรม และ วันที่ ตามหน้าจอที่เปิดใช้งานอยู่จริง
+
+            const isScanTab = document.getElementById('tab-scan').classList.contains('active');
+
+            const actId = isScanTab ? document.getElementById('scan-activity').value : document.getElementById('chk-activity').value;
+
+            const dateVal = isScanTab ? document.getElementById('scan-date').value : document.getElementById('chk-date').value;
+
+
             
             // แยกส่วนประกอบของวันที่เพื่อจัดฟอร์แมต Timestamp ภาษาไทยลงแผ่นงาน Sheets
             const dateParts = dateVal.split('-');
@@ -2146,9 +2234,13 @@
             // เล่นเสียงสัญญาณบันทึกข้อมูลสำเร็จ
             playSound('success');
             
-            // สร้าง Log ชั่วคราวนำหน้าไปก่อนเพื่อความรวดเร็วในการแสดงผล
+           // สร้าง Log ชั่วคราวนำหน้าไปก่อนและอัปเดตแคชในเครื่องทันที
+
             const tempLogId = 'temp_' + Date.now();
+
             appData.scoreLogs.push([tempLogId, timestamp, actId, data.actName, studentId, data.stdNum, data.stdName, data.stdClass, points, note, currentUser.id]);
+
+            localStorage.setItem('app_data_cache', JSON.stringify(appData));
             
             // รีเฟรชส่วนแสดงผลให้เป็นปัจจุบันตามแผ่นหน้าจอที่คุณครูเปิดค้างไว้
             if (document.getElementById('tab-check').classList.contains('active')) {
