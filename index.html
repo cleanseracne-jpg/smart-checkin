@@ -2358,7 +2358,95 @@ function getUnsyncedScoreQueue() {
             
 
             playSound('success');
+ // 1. บันทึกลงคิวในเครื่องทันที (กันข้อมูลหาย 100%)
 
+            const q = getUnsyncedScoreQueue();
+
+            q.push({ clientLogId: clientLogId, data: data, row: logRow });
+
+            saveUnsyncedScoreQueue(q);
+
+
+
+            // 2. อัปเดตหน้าจอและแคชทันที
+
+            appData.scoreLogs.push(logRow);
+
+            localStorage.setItem('app_data_cache', JSON.stringify(appData));
+
+            
+
+            if (document.getElementById('tab-check').classList.contains('active')) {
+
+                loadBulkTable(); 
+
+                renderScorePopupContent(studentId, studentName, actId);
+
+            } else if (document.getElementById('tab-scan').classList.contains('active')) {
+
+                loadScanHistory();
+
+            }
+
+
+
+            Swal.fire({ 
+
+                title: 'บันทึกแล้ว', 
+
+                text: `เพิ่ม ${points} คะแนน (กำลังส่งเข้า Sheet...)`, 
+
+                icon: 'success', 
+
+                timer: 1200, 
+
+                showConfirmButton: false, 
+
+                position: 'top-end', 
+
+                toast: true 
+
+            });
+
+
+
+            setTimeout(() => {
+
+                const barcodeInput = document.getElementById('barcode-input');
+
+                if (barcodeInput && document.getElementById('tab-scan').classList.contains('active')) { 
+
+                    barcodeInput.value = ''; 
+
+                    barcodeInput.focus(); 
+
+                }
+
+            }, 300);
+
+
+
+            // 3. ส่งเข้า Google Sheets และลบออกจากคิวเมื่อสำเร็จ
+
+            try {
+
+                const res = await api.call('saveScoreLog', data);
+
+                if (res && res.status === 'success') {
+
+                    const updatedQ = getUnsyncedScoreQueue().filter(x => x.clientLogId !== clientLogId);
+
+                    saveUnsyncedScoreQueue(updatedQ);
+
+                }
+
+            } catch(e) { 
+
+                console.error("Sync delayed, kept in queue:", e); 
+
+            }
+
+        }
         function applyMasterScore() {
             const val = document.getElementById('master-score-input').value;
             if(val === '') return;
