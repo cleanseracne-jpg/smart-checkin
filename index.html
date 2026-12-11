@@ -1179,8 +1179,36 @@
                     if (!freshData.scoreLogs) freshData.scoreLogs = []; 
                     if (!freshData.attendance) freshData.attendance = []; 
 
+                    // รวมรายการที่ยังรอส่งเข้า Sheet กลับเข้ามาด้วย (ไม่ให้หายตอนรีเฟรช)
+
+                    const pendingQ = getUnsyncedScoreQueue();
+
+                    if (pendingQ.length > 0) {
+
+                        const existingIds = new Set(freshData.scoreLogs.map(r => String(r[0])));
+
+                        pendingQ.forEach(item => {
+
+                            if (!existingIds.has(String(item.clientLogId))) {
+
+                                freshData.scoreLogs.push(item.row);
+
+                            }
+
+                        });
+
+                        flushUnsyncedScores(); // สั่งส่งรายการที่ค้างเข้า Sheet อัตโนมัติ
+
+                    }
+
+                    updateSyncBadge();
+
+
+
                     // อัปเดตข้อมูลและบันทึกลง Cache เฉพาะเมื่อข้อมูลสมบูรณ์เท่านั้น!
+
                     appData = freshData;
+
                     localStorage.setItem('app_data_cache', JSON.stringify(appData));
 
                     // อัปเดตหน้าจอทันที
